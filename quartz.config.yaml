@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jackyzha0/quartz/v5.4.2/quartz/plugins/quartz-plugins.schema.json
+# Configuration du site « Grimoire d'étude ».
+# On part des réglages par défaut de Quartz (extends: default) et on n'écrit ici QUE ce qui change.
+# Voir CLAUDE.md pour les conventions.
+extends: default
+configuration:
+  pageTitle: "Grimoire d'étude"
+  pageTitleSuffix: " · Grimoire d'étude"
+  # Navigation classique (une page = un chargement) : nécessaire pour le script du quiz (page Révision).
+  enableSPA: false
+  enablePopovers: true
+  analytics: null # aucun outil de statistiques / pistage
+  locale: fr-FR
+  baseUrl: bgtmls.github.io/site-etude-magie
+  publishAssets: referenced
+  slugs:
+    stripDiacritics: true # adresses sans accents : /Lecons/Lecon-04-...
+  ignorePatterns:
+    - private
+    - templates
+    - .obsidian
+    - "**/*.base"
+    - "**/Modèles/**"
+    - "**/Bases/**"
+    - "**/Pièces jointes/**"
+  theme:
+    fontOrigin: googleFonts
+    cdnCaching: true
+    typography:
+      title: Cinzel
+      header: Cormorant Garamond
+      body: Literata
+      code: JetBrains Mono
+    colors:
+      lightMode:
+        light: "#f8f3e6" # parchemin
+        lightgray: "#e4d9bf"
+        gray: "#857659"
+        darkgray: "#3a3024" # texte
+        dark: "#231a10" # titres
+        secondary: "#7a2840" # liens : bordeaux
+        tertiary: "#9a7420" # survol : or vieilli
+        highlight: "rgba(154, 116, 32, 0.12)"
+        textHighlight: "#f2d57a88"
+      darkMode:
+        light: "#15131d" # nuit d'encre
+        lightgray: "#2c2838"
+        gray: "#8f8aa3"
+        darkgray: "#e3dccb" # texte
+        dark: "#f3ecdb" # titres
+        secondary: "#d9b45f" # liens : or
+        tertiary: "#b49ae6" # survol : améthyste
+        highlight: "rgba(180, 154, 230, 0.12)"
+        textHighlight: "#8a6d1f88"
+plugins:
+  # Panneau « Properties » (en anglais) remplacé par de simples étiquettes sous le titre
+  - source: "@quartz-community/note-properties"
+    enabled: false
+  - source: "@quartz-community/tag-list"
+    enabled: true
+  # Les cases à cocher restent de simples affichages (sinon Quartz détourne celles des cartes)
+  - source: "@quartz-community/obsidian-flavored-markdown"
+    options:
+      enableCheckbox: false
+  - source: "@quartz-community/footer"
+    options:
+      links:
+        Tableau de bord: https://bgtmls.github.io/site-etude-magie/
+        Révision: https://bgtmls.github.io/site-etude-magie/Revision
+        Glossaire: https://bgtmls.github.io/site-etude-magie/Glossaire
+  - source: "@quartz-community/explorer"
+    options:
+      folderDefaultState: collapsed
+  # inutiles ici : formules mathématiques (chargées depuis un autre site) et fichier CNAME (domaine personnalisé)
+  - source: "@quartz-community/latex"
+    enabled: false
+  - source: "@quartz-community/cname"
+    enabled: false
+  - source: "@quartz-community/breadcrumbs"
+    options:
+      rootName: Accueil
+      spacerSymbol: "✦"

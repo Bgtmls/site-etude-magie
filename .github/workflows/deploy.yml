@@ -1,0 +1,80 @@
+# Construit le site à partir du dossier « Etude magie » du coffre privé, puis le publie sur GitHub Pages.
+# Déclencheurs : toutes les 6 h, bouton manuel (Actions → « Construire et publier le site » → Run workflow),
+# à chaque modification de ce dépôt, et à la demande du coffre (voir GUIDE-TOM.md, étape bonus).
+name: Construire et publier le site
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # toutes les 6 heures (à h+17 min, heure UTC)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Une seule publication à la fois ; une demande en attente remplace la précédente.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer ce dépôt (réglages, thème, scripts)
+        uses: actions/checkout@v7
+
+      - name: Vérifier que le jeton d'accès au coffre existe
+        env:
+          COFFRE_TOKEN: ${{ secrets.COFFRE_TOKEN }}
+        run: |
+          if [ -z "$COFFRE_TOKEN" ]; then
+            echo "::error title=Jeton manquant::Le secret COFFRE_TOKEN n'existe pas (ou est vide). Voir GUIDE-TOM.md, étape 2."
+            exit 1
+          fi
+
+      - name: Récupérer UNIQUEMENT le dossier « Etude magie » du coffre privé
+        uses: actions/checkout@v7
+        with:
+          repository: Bgtmls/coffre-etude-magie
+          token: ${{ secrets.COFFRE_TOKEN }}
+          path: coffre
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            Etude magie
+
+      - name: Préparer et filtrer le contenu
+        run: |
+          python3 scripts/prepare.py "coffre/Etude magie" content "$RUNNER_TEMP/manifest.json"
+          rm -rf coffre  # le reste du coffre n'est plus nécessaire
+
+      - name: Construire le site avec Quartz
+        id: quartz
+        uses: quartz-community/action@v1
+        with:
+          quartz-version: 5.4.2
+          directory: content
+          upload-pages-artifact: false
+
+      - name: Garde-fou (rien de privé, aucun lien cassé)
+        run: python3 scripts/verify.py "${{ steps.quartz.outputs.output }}" "$RUNNER_TEMP/manifest.json"
+
+      - name: Préparer la publication
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ steps.quartz.outputs.output }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publier sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
