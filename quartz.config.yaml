@@ -15,6 +15,9 @@ configuration:
   publishAssets: referenced
   slugs:
     stripDiacritics: true # adresses sans accents : /Lecons/Lecon-04-...
+  contentIndex:
+    enableSiteMap: false # pas de plan du site ni de flux RSS : ils listeraient les pages en clair
+    enableRSS: false
   ignorePatterns:
     - private
     - templates
@@ -53,11 +56,25 @@ configuration:
         highlight: "rgba(180, 154, 230, 0.12)"
         textHighlight: "#8a6d1f88"
 plugins:
-  # Panneau « Properties » (en anglais) remplacé par de simples étiquettes sous le titre
+  # Site PROTÉGÉ : chaque page est chiffrée avec le mot de passe ajouté par scripts/prepare.py
+  # (secret GitHub MAGIE_PASSWORD). Titres, liens et étiquettes cachés tant que le mot de passe n'est pas saisi.
+  - source: "@quartz-community/encrypted-pages"
+    enabled: true
+    options:
+      unlistWhenEncrypted: true
+  # Ces modules affichent le titre ou des extraits HORS de la zone chiffrée : désactivés.
+  # Le vrai titre est remis en tête du contenu chiffré par scripts/prepare.py.
+  - source: "@quartz-community/article-title"
+    enabled: false
+  - source: "@quartz-community/table-of-contents"
+    enabled: false
+  - source: "@quartz-community/og-image" # images de partage avec le titre de la page
+    enabled: false
+  # Panneau « Properties » (en anglais) : désactivé
   - source: "@quartz-community/note-properties"
     enabled: false
-  - source: "@quartz-community/tag-list"
-    enabled: true
+  - source: "@quartz-community/tag-list" # étiquettes affichées hors de la zone chiffrée
+    enabled: false
   # Les cases à cocher restent de simples affichages (sinon Quartz détourne celles des cartes)
   - source: "@quartz-community/obsidian-flavored-markdown"
     options:
@@ -76,7 +93,5 @@ plugins:
     enabled: false
   - source: "@quartz-community/cname"
     enabled: false
-  - source: "@quartz-community/breadcrumbs"
-    options:
-      rootName: Accueil
-      spacerSymbol: "✦"
+  - source: "@quartz-community/breadcrumbs" # fil d'Ariane : afficherait le titre en clair
+    enabled: false

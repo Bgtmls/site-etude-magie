@@ -73,6 +73,32 @@ Ce deuxième jeton ne peut **que** relancer le robot du site : il ne peut ni lir
 
 ---
 
+## Mot de passe du site (le site est protégé)
+Chaque page du site est **chiffrée** : transformée en charabia illisible qu'on ne retransforme qu'avec le bon mot de passe.
+Sans lui, on ne voit qu'un cadenas et « Grimoire protégé ». Le mot de passe est rangé dans un **secret** GitHub
+(coffre-fort que personne ne peut relire), nommé `MAGIE_PASSWORD`.
+
+**Le créer ou le changer**
+1. Choisis une **phrase de passe** : 5 mots pris au hasard (ouvre un livre 5 fois au hasard, prends le premier nom
+   commun de chaque page), en minuscules, sans accent, reliés par des tirets. Forme : `cerise-tunnel-orage-piano-lagune`
+   (n'utilise pas celle-ci). Au moins 12 caractères.
+2. Enregistre-la d'abord dans ton gestionnaire de mots de passe (passwords.google.com → Ajouter, ou note verrouillée Samsung Notes).
+3. Ouvre https://github.com/Bgtmls/site-etude-magie/settings/secrets/actions
+   - création : **New repository secret** → Name `MAGIE_PASSWORD` → colle la phrase → **Add secret** ;
+   - changement : ✏️ à côté de `MAGIE_PASSWORD` → nouvelle phrase → **Update secret**.
+4. Relance la construction (Actions → **Construire et publier le site** → **Run workflow**). L'ancien mot de passe ne marche plus.
+
+**Au quotidien** : le mot de passe est demandé une fois par onglet, puis retenu jusqu'à sa fermeture.
+La recherche, le graphe et le menu n'affichent les notes qu'après déverrouillage.
+
+**Limites honnêtes**
+- L'**adresse** d'une page contient le nom de la note (ex. `…/vocabulaire/zetetique`). Elle n'est listée nulle part,
+  mais un lien partagé montre ce nom (pas le contenu).
+- Ce qui a été public **avant** la protection a pu être copié (moteurs de recherche, archives du web) : on ne peut pas l'effacer.
+- La solidité dépend de la phrase : 5 mots au hasard = très solide ; un mot simple = faible.
+
+---
+
 ## Ajouter une leçon et voir le site mis à jour
 1. Dans Obsidian, crée la note dans `Etude magie/Leçons/` avec le modèle **Leçon**.
 2. Remplis bien **`question:`** avec le numéro de la question (1 à 100) : c'est lui qui fait avancer la barre de progression.
@@ -95,13 +121,14 @@ Ce deuxième jeton ne peut **que** relancer le robot du site : il ne peut ni lir
 1. **Attendre et rafraîchir** : la mise à jour prend 2 à 4 minutes après la fin du robot. Tire la page vers le bas
    pour l'actualiser, ou ouvre-la en navigation privée.
 2. **Regarder le robot** : https://github.com/Bgtmls/site-etude-magie/actions → touche la dernière ligne.
-   - ❌ sur **« Vérifier que le jeton… »** : le secret `COFFRE_TOKEN` manque → refais l'étape 2 B.
+   - ❌ sur **« Vérifier que le jeton… »** : « Jeton manquant » → refais l'étape 2 B ; « Mot de passe manquant » →
+     crée le secret `MAGIE_PASSWORD` (section « Mot de passe du site »).
    - ❌ sur **« Récupérer UNIQUEMENT le dossier… »** (message *Bad credentials* ou *Not Found*) : le jeton a **expiré**
      ou ne vise pas le bon dépôt → sur https://github.com/settings/personal-access-tokens ouvre le jeton →
      **Regenerate token**, puis remplace la valeur du secret `COFFRE_TOKEN` (étape 2 B, bouton ✏️ du secret).
    - ❌ sur **« Garde-fou »** : le robot a trouvé quelque chose qui ne doit pas être publié et a **bloqué** la publication
      (c'est voulu). Le détail est écrit dans la ligne en rouge. Copie-le à Claude.
-   - ❌ ailleurs (« Construire le site avec Quartz ») : touche **Re-run jobs** une fois ; si ça recommence, copie le message à Claude.
+   - ❌ ailleurs (« Construire et chiffrer le site avec Quartz ») : touche **Re-run jobs** une fois ; si ça recommence, copie le message à Claude.
 3. **La construction automatique s'est arrêtée** : GitHub met en pause les robots programmés d'un dépôt public après
    60 jours sans modification du dépôt (il t'envoie un e-mail). Actions → **Construire et publier le site** →
    bouton **Enable workflow**. Avec l'étape bonus, ce cas ne gêne pas les mises à jour après une synchro.

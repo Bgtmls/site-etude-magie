@@ -11,7 +11,9 @@ Il :
   4. remplace les liens vers des notes non publiées par du texte simple ;
   5. génère la page d'accueil (tableau de bord + progression), le Glossaire et la page Révision ;
   6. écrit un manifeste (liste de ce qui a été exclu) que scripts/verify.py utilise
-     pour vérifier le site construit.
+     pour vérifier le site construit ;
+  7. si la variable d'environnement MAGIE_PASSWORD existe (secret GitHub), ajoute ce mot de passe
+     à CHAQUE page : le module encrypted-pages de Quartz les chiffre toutes (site protégé).
 
 Les conventions sont décrites dans CLAUDE.md.
 """
@@ -21,6 +23,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import os
 import shutil
 import sys
 import unicodedata
@@ -390,10 +393,36 @@ def short_definition(note: Note) -> str:
     return paragraph_from(0)
 
 
+# Mot de passe du site (secret GitHub MAGIE_PASSWORD). Vide = site non protégé (test sur notes d'exemple).
+PASSWORD = os.environ.get("MAGIE_PASSWORD", "")
+PAGES_WRITTEN: list[str] = []
+WATCHED: list[str] = []  # extraits qui ne doivent JAMAIS être lisibles sans le mot de passe
+
+
+def watch(text: str) -> None:
+    clean = re.sub(r"<[^>]+>|\[\[[^\]]*\]\]|[*_`#>|]", " ", text)
+    clean = re.sub(r"\s+", " ", html.unescape(clean)).strip()
+    if len(clean) >= 12 and " " in clean:
+        WATCHED.append(clean[:80])
+
+
 def write_note(path: Path, frontmatter: str, body: str) -> None:
+    """Écrit une page. Le titre est mis EN TÊTE DU CONTENU (# Titre) : il est ainsi dans la zone chiffrée
+    (le module « article-title », qui l'afficherait en clair, est désactivé dans quartz.config.yaml)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fm = frontmatter.strip("\n")
-    path.write_text(f"---\n{fm}\n---\n\n{body.lstrip()}", encoding="utf-8")
+    m = re.search(r"^title:\s*(.+)$", fm, re.MULTILINE)
+    title = json.loads(m.group(1)) if m and m.group(1).startswith('"') else (m.group(1).strip() if m else path.stem)
+    watch(title)
+    for line in body.split("\n"):
+        if len(line.strip()) >= 40:
+            watch(line)
+            if len(WATCHED) > 4000:
+                break
+    if PASSWORD:
+        fm = set_prop(fm, "password", PASSWORD)
+    PAGES_WRITTEN.append(path.name)
+    path.write_text(f"---\n{fm}\n---\n\n# {title}\n\n{body.lstrip()}", encoding="utf-8")
 
 
 def set_prop(frontmatter: str, key: str, value: str) -> str:
@@ -409,6 +438,9 @@ def set_prop(frontmatter: str, key: str, value: str) -> str:
 
 
 def main(src_root: Path, out_root: Path, manifest_path: Path) -> int:
+    if PASSWORD and len(PASSWORD) < 12:
+        print("ERREUR : MAGIE_PASSWORD trop court (12 caractères minimum).", file=sys.stderr)
+        return 1
     if not src_root.is_dir():
         print(f"ERREUR : dossier source introuvable : {src_root}", file=sys.stderr)
         return 1
@@ -514,8 +546,8 @@ def main(src_root: Path, out_root: Path, manifest_path: Path) -> int:
         rv.append('<div class="flashcards">' + "".join(card_html(q, a, fixer, note.title) for q, a in cards) + "</div>")
         rv.append("")
     rv.append("</div>")
-    rv.append("")
-    rv.append('<script src="./static/revision.js" defer></script>')
+    # le script du quiz est ajouté dans l'en-tête de la page par scripts/finitions.py
+    # (un script placé dans le contenu ne s'exécuterait pas une fois la page déchiffrée)
     write_note(out_root / "Revision.md", 'title: "Révision"\ntags: [révision]', "\n".join(rv) + "\n")
 
     manifest = {
@@ -528,12 +560,16 @@ def main(src_root: Path, out_root: Path, manifest_path: Path) -> int:
         "lessons_done": done,
         "cards": total,
         "vocabulary": len(vocab),
+        "protected": bool(PASSWORD),
+        "pages_written": len(PAGES_WRITTEN),
+        "watched_fragments": sorted(set(WATCHED)),
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"Notes publiées : {len(notes)} | exclues : {len(excluded_notes)} | fichiers ignorés : {len(ignored_files)}")
     print(f"Leçons faites : {len(done)}/{TOTAL_LESSONS} | cartes : {total} | vocabulaire : {len(vocab)}")
+    print("Site PROTÉGÉ par mot de passe : chaque page sera chiffrée." if PASSWORD else "Site NON protégé (aucun MAGIE_PASSWORD fourni).")
     print(f"Sections privées retirées : {sum(1 for _ in removed_snippets)} lignes | commentaires SR retirés : {stripped_sr}")
     if fixer.dropped:
         print("Liens transformés en texte (cible non publiée) : " + ", ".join(sorted(fixer.dropped)))

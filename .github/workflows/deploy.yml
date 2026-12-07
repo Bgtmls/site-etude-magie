@@ -1,4 +1,5 @@
-# Construit le site à partir du dossier « Etude magie » du coffre privé, puis le publie sur GitHub Pages.
+# Construit le site à partir du dossier « Etude magie » du coffre privé, le PROTÈGE par mot de passe
+# (chaque page chiffrée avec le secret MAGIE_PASSWORD), puis le publie sur GitHub Pages.
 # Déclencheurs : toutes les 6 h, bouton manuel (Actions → « Construire et publier le site » → Run workflow),
 # à chaque modification de ce dépôt, et à la demande du coffre (voir GUIDE-TOM.md, étape bonus).
 name: Construire et publier le site
@@ -27,14 +28,19 @@ jobs:
       - name: Récupérer ce dépôt (réglages, thème, scripts)
         uses: actions/checkout@v7
 
-      - name: Vérifier que le jeton d'accès au coffre existe
+      - name: Vérifier que le jeton d'accès au coffre et le mot de passe existent
         env:
           COFFRE_TOKEN: ${{ secrets.COFFRE_TOKEN }}
+          MAGIE_PASSWORD: ${{ secrets.MAGIE_PASSWORD }}
         run: |
+          ok=1
           if [ -z "$COFFRE_TOKEN" ]; then
-            echo "::error title=Jeton manquant::Le secret COFFRE_TOKEN n'existe pas (ou est vide). Voir GUIDE-TOM.md, étape 2."
-            exit 1
+            echo "::error title=Jeton manquant::Le secret COFFRE_TOKEN n'existe pas (ou est vide). Voir GUIDE-TOM.md, étape 2."; ok=0
           fi
+          if [ ${#MAGIE_PASSWORD} -lt 12 ]; then
+            echo "::error title=Mot de passe manquant::Le secret MAGIE_PASSWORD est absent ou fait moins de 12 caractères. Voir GUIDE-TOM.md, « Mot de passe du site »."; ok=0
+          fi
+          [ "$ok" = 1 ]
 
       - name: Récupérer UNIQUEMENT le dossier « Etude magie » du coffre privé
         uses: actions/checkout@v7
@@ -47,12 +53,14 @@ jobs:
           sparse-checkout: |
             Etude magie
 
-      - name: Préparer et filtrer le contenu
+      - name: Préparer, filtrer et marquer le contenu à chiffrer
+        env:
+          MAGIE_PASSWORD: ${{ secrets.MAGIE_PASSWORD }}
         run: |
           python3 scripts/prepare.py "coffre/Etude magie" content "$RUNNER_TEMP/manifest.json"
           rm -rf coffre  # le reste du coffre n'est plus nécessaire
 
-      - name: Construire le site avec Quartz
+      - name: Construire et chiffrer le site avec Quartz
         id: quartz
         uses: quartz-community/action@v1
         with:
@@ -60,8 +68,18 @@ jobs:
           directory: content
           upload-pages-artifact: false
 
-      - name: Garde-fou (rien de privé, aucun lien cassé)
-        run: python3 scripts/verify.py "${{ steps.quartz.outputs.output }}" "$RUNNER_TEMP/manifest.json"
+      - name: Finitions (quiz, titres masqués, écran en français)
+        run: |
+          python3 scripts/finitions.py "${{ steps.quartz.outputs.output }}"
+          for f in "${{ steps.quartz.outputs.output }}"/static/scripts/*.js "${{ steps.quartz.outputs.output }}"/static/revision.js; do node --check "$f"; done
+
+      - name: Garde-fou (rien de privé, tout chiffré, aucun mot de passe)
+        env:
+          MAGIE_PASSWORD: ${{ secrets.MAGIE_PASSWORD }}
+        run: |
+          python3 scripts/verify.py "${{ steps.quartz.outputs.output }}" "$RUNNER_TEMP/manifest.json"
+          python3 scripts/verify_chiffrement.py "${{ steps.quartz.outputs.output }}" "$RUNNER_TEMP/manifest.json"
+          rm -rf content  # les notes en clair ne restent pas sur la machine
 
       - name: Préparer la publication
         uses: actions/upload-pages-artifact@v5

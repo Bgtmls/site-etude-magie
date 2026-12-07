@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Construction locale, identique à la GitHub Action (pour les sessions de développement).
+# Site protégé : définir MAGIE_PASSWORD (mot de passe de TEST) avant de lancer.
 # Usage : scripts/build-local.sh <dossier Quartz v5 avec npm ci fait> <dossier "Etude magie"> [dossier de sortie]
 set -euo pipefail
 QUARTZ_DIR="$(cd "$1" && pwd)"
@@ -16,4 +17,7 @@ cd "$QUARTZ_DIR"
 npx quartz plugin install --config "$SITE/quartz.config.yaml"
 rm -rf "$OUT"
 npx quartz build --config "$SITE/quartz.config.yaml" --directory "$WORK/content" --output "$OUT"
+python3 "$SITE/scripts/finitions.py" "$OUT"
+for f in "$OUT"/static/scripts/*.js "$OUT"/static/revision.js; do node --check "$f"; done
 python3 "$SITE/scripts/verify.py" "$OUT" "$WORK/manifest.json"
+if [ -n "${MAGIE_PASSWORD:-}" ]; then python3 "$SITE/scripts/verify_chiffrement.py" "$OUT" "$WORK/manifest.json"; fi

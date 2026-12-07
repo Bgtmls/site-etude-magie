@@ -1,11 +1,15 @@
 // Page « Révision » : mode quiz aléatoire.
 // Simples variables JavaScript : rien n'est enregistré (on repart de zéro à chaque visite).
 // Le script lit les cartes déjà présentes dans la page (générées par scripts/prepare.py).
+// Site protégé : la page n'existe qu'après saisie du mot de passe. Le module de chiffrement
+// envoie alors l'événement « render » : on démarre à ce moment-là (une seule fois).
 (function () {
   "use strict"
+  function start() {
   var tools = document.getElementById("revision-tools")
   var deck = document.getElementById("revision-deck")
-  if (!tools || !deck) return
+  if (!tools || !deck || tools.getAttribute("data-ready")) return
+  tools.setAttribute("data-ready", "1")
 
   var cards = Array.prototype.slice.call(deck.querySelectorAll(".flashcard"))
   var quiz = document.getElementById("rv-quiz")
@@ -122,4 +126,8 @@
     })
     btnFlipAll.textContent = allFlipped ? "Tout remettre côté question" : "Tout retourner"
   })
+  }
+  start()
+  document.addEventListener("render", start)
+  document.addEventListener("DOMContentLoaded", start)
 })()
